@@ -3304,6 +3304,7 @@ protocol bgp [<name>] {
 	error wait time <number>, <number>;
 	error forget time <number>;
 	path metric <switch>;
+	as path multipath relax <switch>;
 	med metric <switch>;
 	deterministic med <switch>;
 	igp metric <switch>;
@@ -3880,6 +3881,21 @@ protocol bgp [<name>] {
 	<tag><label id="bgp-path-metric">path metric <m/switch/</tag>
 	Enable comparison of path lengths when deciding which BGP route is the
 	best one. Default: on.
+
+	<tag><label id="bgp-as-path-multipath-relax">as path multipath relax <m/switch/</tag>
+	Control AS path comparison when merging BGP routes for ECMP. If enabled
+	for both routes' BGP instances, <cf/path metric/ controls whether their
+	AS path lengths must match. Otherwise, the AS path attributes must
+	match, including segment types, segment boundaries, and the order of
+	AS numbers. This requirement also applies with <cf/path metric off/.
+	The Kernel export filter is applied to the best route before comparison
+	and to eligible candidates afterward.
+
+	Use <ref id="krt-merge-paths" name="merge paths"> in the Kernel protocol
+	to export merged routes. To retain the behavior of earlier versions,
+	enable this option for the BGP instances whose routes should merge with
+	different AS paths. Changing this option restarts the BGP session.
+	Default: off.
 
 	<tag><label id="bgp-med-metric">med metric <m/switch/</tag>
 	Enable comparison of MED attributes (during best route selection) even
@@ -5128,7 +5144,8 @@ channels.
 	responsible just for additional multipath next hops. This option also
 	allows to specify a limit on maximal number of nexthops in one route. By
 	default, multipath merging is disabled. If enabled, default value of the
-	limit is 16.
+	limit is 16. For BGP routes, see <ref id="bgp-as-path-multipath-relax"
+	name="as path multipath relax"> for the AS path comparison rules.
 
 	<tag><label id="krt-netlink-rx-buffer">netlink rx buffer <m/number/</tag> (Linux)
 	Set kernel receive buffer size (in bytes) for the netlink socket. The default

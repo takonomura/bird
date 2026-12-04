@@ -3242,8 +3242,8 @@ bgp_rte_better(const rte *new, const rte *old)
 }
 
 
-int
-bgp_rte_mergable(const rte *pri, const rte *sec)
+static int
+bgp_rte_mergable_common(const rte *pri, const rte *sec, bool match_as_path)
 {
   struct bgp_proto *pri_bgp = bgp_rte_proto(pri);
   struct bgp_proto *sec_bgp = bgp_rte_proto(sec);
@@ -3270,19 +3270,24 @@ bgp_rte_mergable(const rte *pri, const rte *sec)
   if (p != s)
     return 0;
 
-  /* RFC 4271 9.1.2.2. a)  Use AS path lengths */
-  if (pri_bgp->cf->compare_path_lengths || sec_bgp->cf->compare_path_lengths)
+  /* Compare full AS paths for strict merging, or apply the usual length criterion. */
+  if (match_as_path || pri_bgp->cf->compare_path_lengths || sec_bgp->cf->compare_path_lengths)
   {
     x = ea_find(pri->attrs, BGP_EA_ID(BA_AS_PATH));
     y = ea_find(sec->attrs, BGP_EA_ID(BA_AS_PATH));
-    p = x ? as_path_getlen(x->u.ptr) : AS_PATH_MAXLEN;
-    s = y ? as_path_getlen(y->u.ptr) : AS_PATH_MAXLEN;
 
-    if (p != s)
-      return 0;
-
-//    if (DELTA(p, s) > pri_bgp->cf->relax_multipath)
-//      return 0;
+    if (match_as_path)
+    {
+      if (!adata_same(x ? x->u.ptr : NULL, y ? y->u.ptr : NULL))
+	return 0;
+    }
+    else
+    {
+      p = x ? as_path_getlen(x->u.ptr) : AS_PATH_MAXLEN;
+      s = y ? as_path_getlen(y->u.ptr) : AS_PATH_MAXLEN;
+      if (p != s)
+	return 0;
+    }
   }
 
   /* RFC 4271 9.1.2.2. b) Use origins */
@@ -3318,6 +3323,17 @@ bgp_rte_mergable(const rte *pri, const rte *sec)
   /* Remaining criteria are ignored */
 
   return 1;
+}
+
+
+int
+bgp_rte_mergable(const rte *pri, const rte *sec)
+{
+  const struct bgp_config *pri_cf = bgp_rte_proto(pri)->cf;
+  const struct bgp_config *sec_cf = bgp_rte_proto(sec)->cf;
+  bool relax = pri_cf->as_path_multipath_relax && sec_cf->as_path_multipath_relax;
+
+  return bgp_rte_mergable_common(pri, sec, !relax);
 }
 
 
@@ -3432,7 +3448,7 @@ bgp_rte_recalculate(struct rtable_private *table, net *net,
     return 0;
 
   /* Found if new is mergable with best-in-group */
-  if (new && (new_stored != r) && bgp_rte_mergable(&r->rte, new))
+  if (new && (new_stored != r) && bgp_rte_mergable_common(&r->rte, new, false))
     new_stored->pflags &= ~BGP_REF_SUPPRESSED;
 
   /* Found all existing routes mergable with best-in-group */
@@ -3442,7 +3458,7 @@ bgp_rte_recalculate(struct rtable_private *table, net *net,
     if (!rte_is_valid(&s->rte))
       break;
     else if (use_deterministic_med(s) && same_group(&s->rte, lpref, lasn))
-      if ((s != r) && bgp_rte_mergable(&r->rte, &s->rte))
+      if ((s != r) && bgp_rte_mergable_common(&r->rte, &s->rte, false))
 	s->pflags &= ~BGP_REF_SUPPRESSED;
 
   /* Found best-in-group */

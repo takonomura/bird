@@ -93,6 +93,7 @@ struct bgp_config {
   int onlink;				/* Enable direct connection to a host not configured on any iface */
   int ttl_security;			/* Enable TTL security [RFC 5082] */
   int compare_path_lengths;		/* Use path lengths when selecting best route */
+  int as_path_multipath_relax;		/* Allow merging routes with different AS paths */
   int med_metric;			/* Compare MULTI_EXIT_DISC even between routes from differen ASes */
   int igp_metric;			/* Use IGP metrics when selecting best route */
   int prefer_older;			/* Prefer older routes according to RFC 5004 */
